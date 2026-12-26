@@ -107,6 +107,15 @@ jobs:
           Get-Content $log
           if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
 
+      - name: Commit the screenshot and log into the repo
+        shell: pwsh
+        run: |
+          git config user.name "build bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -f screenshot.png launch-log.txt
+          git add -f selfcapture
+          if (git diff --cached --quiet) { Write-Host "nothing new" } else { git commit -m "Add screenshot and launch log from the runner" ; git push }
+
       - name: Upload screenshots and log
         uses: actions/upload-artifact@v4
         with:
