@@ -5,183 +5,175 @@ name: Windows build, launch and screenshot
 # so a human (or an agent) can see that the interface actually renders.
 #
 # MSIX step needs the identity values from Partner Center (already known for this app):
-#   Package/Identity/Name      Mwafak.PassportSnapPhotoStudio
-#   Package/Identity/Publisher CN=11022334-E351-4164-8468-02BD71440DB2
+# Package/Identity/Name Mwafak.PassportSnapPhotoStudio
+# Package/Identity/Publisher CN=11022334-E351-4164-8468-02BD71440DB2
 
 on:
-  workflow_dispatch:
-    inputs:
-      package_name:
-        description: 'Partner Center Package/Identity/Name (leave empty to skip MSIX)'
-        required: false
-        default: ''
-      publisher:
-        description: 'Partner Center Package/Identity/Publisher (CN=...)'
-        required: false
-        default: ''
-      version:
-        description: 'Package version'
-        required: false
-        default: '1.0.0.0'
-  push:
-    paths:
-      - 'PassportSnap.Desktop/**'
-      - '.github/workflows/windows-build.yml'
+ workflow_dispatch:
+ inputs:
+ package_name:
+ description: 'Partner Center Package/Identity/Name (leave empty to skip MSIX)'
+ required: false
+ default: ''
+ publisher:
+ description: 'Partner Center Package/Identity/Publisher (CN=...)'
+ required: false
+ default: ''
+ version:
+ description: 'Package version'
+ required: false
+ default: '1.0.0.0'
+ push:
+ paths:
+ - 'PassportSnap.Desktop/**'
+ - '.github/workflows/windows-build.yml'
 
 permissions:
-  contents: write
+ contents: write
 
 jobs:
-  build:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
+ build:
+ runs-on: windows-latest
+ steps:
+ - uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
+ - uses: actions/setup-dotnet@v4
+ with:
+ dotnet-version: '8.0.x'
 
-      - name: Test the engine
-        run: dotnet test PassportSnap.Tests/PassportSnap.Tests.csproj --nologo
+ - name: Test the engine
+ run: dotnet test PassportSnap.Tests/PassportSnap.Tests.csproj --nologo
 
-      - name: Publish (trimmed, folder output)
-        run: >
-          dotnet publish PassportSnap.Desktop/PassportSnap.Desktop.csproj -c Release -r win-x64
-          --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=true
-          -p:PublishReadyToRun=false -p:EnableWindowsTargeting=true -o out
+ - name: Publish (trimmed, folder output)
+ run: >
+ dotnet publish PassportSnap.Desktop/PassportSnap.Desktop.csproj -c Release -r win-x64
+ --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=true
+ -p:PublishReadyToRun=false -p:EnableWindowsTargeting=true -o out
 
-      - name: Launch and screenshot the app
-        shell: pwsh
-        run: |
-          $log = "launch-log.txt"
-          "Starting PassportSnap.exe at $(Get-Date -Format o)" | Out-File $log
-          $p = Start-Process -FilePath .\out\PassportSnap.exe -PassThru
-          $deadline = (Get-Date).AddSeconds(60)
-          while (-not $p.HasExited -and $p.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) {
-            Start-Sleep -Milliseconds 500
-            $p.Refresh()
-          }
-          "ProcessId: $($p.Id)" | Out-File $log -Append
-          "HasExited: $($p.HasExited)" | Out-File $log -Append
-          if ($p.HasExited) {
-            "EXIT CODE: $($p.ExitCode)" | Out-File $log -Append
-            Get-Content $log
-            throw "PassportSnap.exe exited before showing a window (code $($p.ExitCode))."
-          }
-          Start-Sleep -Seconds 4
-          $p.Refresh()
-          "MainWindowHandle: $($p.MainWindowHandle)" | Out-File $log -Append
-          "MainWindowTitle: $($p.MainWindowTitle)" | Out-File $log -Append
-          if ($p.MainWindowHandle -eq 0) {
-            Get-Content $log
-            throw "No window appeared within 60 seconds."
-          }
+ - name: Launch and screenshot the app
+ shell: pwsh
+ run: |
+ $log = "launch-log.txt"
+ "Starting PassportSnap.exe at $(Get-Date -Format o)" | Out-File $log
+ $p = Start-Process -FilePath .\out\PassportSnap.exe -PassThru
+ $deadline = (Get-Date).AddSeconds(60)
+ while (-not $p.HasExited -and $p.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) {
+ Start-Sleep -Milliseconds 500
+ $p.Refresh()
+ }
+ "ProcessId: $($p.Id)" | Out-File $log -Append
+ "HasExited: $($p.HasExited)" | Out-File $log -Append
+ if ($p.HasExited) {
+ "EXIT CODE: $($p.ExitCode)" | Out-File $log -Append
+ Get-Content $log
+ throw "PassportSnap.exe exited before showing a window (code $($p.ExitCode))."
+ }
+ Start-Sleep -Seconds 4
+ $p.Refresh()
+ "MainWindowHandle: $($p.MainWindowHandle)" | Out-File $log -Append
+ "MainWindowTitle: $($p.MainWindowTitle)" | Out-File $log -Append
+ if ($p.MainWindowHandle -eq 0) {
+ Get-Content $log
+ throw "No window appeared within 60 seconds."
+ }
 
-          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-          Add-Type @"
-          using System;
-          using System.Runtime.InteropServices;
-          public class Win {
-            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-          }
-          "@
-          [Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
-          Start-Sleep -Seconds 2
-          $r = New-Object Win+RECT
-          [Win]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
-          $w = $r.Right - $r.Left
-          $h = $r.Bottom - $r.Top
-          "Window rect: $($r.Left),$($r.Top) ${w}x${h}" | Out-File $log -Append
-          $bmp = New-Object System.Drawing.Bitmap $w, $h
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
-          $bmp.Save("$PWD\screenshot.png", [System.Drawing.Imaging.ImageFormat]::Png)
-          $g.Dispose(); $bmp.Dispose()
+ Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+ Add-Type @"
+ using System;
+ using System.Runtime.InteropServices;
+ public class Win {
+ [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+ [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+ }
+ "@
+ [Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+ Start-Sleep -Seconds 2
+ $r = New-Object Win+RECT
+ [Win]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+ $w = $r.Right - $r.Left
+ $h = $r.Bottom - $r.Top
+ "Window rect: $($r.Left),$($r.Top) ${w}x${h}" | Out-File $log -Append
+ $bmp = New-Object System.Drawing.Bitmap $w, $h
+ $g = [System.Drawing.Graphics]::FromImage($bmp)
+ $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+ $bmp.Save("$PWD\screenshot.png", [System.Drawing.Imaging.ImageFormat]::Png)
+ $g.Dispose(); $bmp.Dispose()
 
-          # Second signal: the app renders its own window to PNG in --capture mode.
-          $shots = Join-Path $PWD "selfcapture"
-          New-Item -ItemType Directory -Path $shots -Force | Out-Null
-          $c = Start-Process -FilePath .\out\PassportSnap.exe -ArgumentList "--capture", $shots -PassThru
-          if (-not $c.WaitForExit(90000)) { $c.Kill(); "self-capture timed out" | Out-File $log -Append }
-          "self-capture files: $((Get-ChildItem $shots -ErrorAction SilentlyContinue).Count)" | Out-File $log -Append
+ # Second signal: the app renders its own window to PNG in --capture mode.
+ $shots = Join-Path $PWD "selfcapture"
+ New-Item -ItemType Directory -Path $shots -Force | Out-Null
+ $c = Start-Process -FilePath .\out\PassportSnap.exe -ArgumentList "--capture", $shots -PassThru
+ if (-not $c.WaitForExit(90000)) { $c.Kill(); "self-capture timed out" | Out-File $log -Append }
+ "self-capture files: $((Get-ChildItem $shots -ErrorAction SilentlyContinue).Count)" | Out-File $log -Append
 
-          Get-Content $log
-          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+ Get-Content $log
+ if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
 
-      - name: Build the MSIX with MakeAppx
-        shell: pwsh
-        run: |
-          $layout = "layout"
-          New-Item -ItemType Directory -Path $layout -Force | Out-Null
-          Copy-Item out/* $layout -Recurse
-          Remove-Item "$layout\*.pdb" -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Path "$layout\Assets" -Force | Out-Null
-          Add-Type -AssemblyName System.Drawing
-          foreach ($pair in @(@("Square44x44Logo.png",44), @("Square150x150Logo.png",150), @("StoreLogo.png",50))) {
-            $img = [System.Drawing.Image]::FromFile("$PWD\assets\icon-1024.png")
-            $bmp = New-Object System.Drawing.Bitmap $img, $pair[1], $pair[1]
-            $bmp.Save("$layout\Assets\$($pair[0])", [System.Drawing.Imaging.ImageFormat]::Png)
-            $bmp.Dispose(); $img.Dispose()
-          }
-          $manifest = @"
-          <?xml version="1.0" encoding="utf-8"?>
-          <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
-                   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-                   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-                   IgnorableNamespaces="uap rescap">
-            <Identity Name="${{ inputs.package_name }}" Publisher="${{ inputs.publisher }}" Version="${{ inputs.version }}" ProcessorArchitecture="x64" />
-            <Properties>
-              <DisplayName>PassportSnap Photo Studio</DisplayName>
-              <PublisherDisplayName>Mwafak</PublisherDisplayName>
-              <Logo>Assets\StoreLogo.png</Logo>
-              <Description>Passport, visa and ID photos at official size, offline.</Description>
-            </Properties>
-            <Dependencies>
-              <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
-            </Dependencies>
-            <Resources><Resource Language="en-us" /></Resources>
-            <Applications>
-              <Application Id="PassportSnap" Executable="PassportSnap.exe" EntryPoint="Windows.FullTrustApplication">
-                <uap:VisualElements DisplayName="PassportSnap Photo Studio"
-                                    Description="Passport, visa and ID photos at official size, offline."
-                                    BackgroundColor="transparent"
-                                    Square150x150Logo="Assets\Square150x150Logo.png"
-                                    Square44x44Logo="Assets\Square44x44Logo.png" />
-              </Application>
-            </Applications>
-            <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
-          </Package>
-          "@
-          $manifest = ($manifest -split "`n" | ForEach-Object { $_.TrimStart() }) -join "`n"
-          Set-Content -Path "$layout\AppxManifest.xml" -Value $manifest -Encoding UTF8
-          $makeappx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter makeappx.exe |
-                      Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
-          & $makeappx.FullName pack /d $layout /p PassportSnap.msix /o
-          Get-Item PassportSnap.msix | Select-Object Name, Length | Format-List
+ - name: Build the MSIX with MakeAppx
+ shell: pwsh
+ run: |
+ $layout = "layout"
+ New-Item -ItemType Directory -Path $layout -Force | Out-Null
+ Copy-Item out/* $layout -Recurse
+ Remove-Item "$layout\*.pdb" -ErrorAction SilentlyContinue
+ New-Item -ItemType Directory -Path "$layout\Assets" -Force | Out-Null
+ Add-Type -AssemblyName System.Drawing
+ foreach ($pair in @(@("Square44x44Logo.png",44), @("Square150x150Logo.png",150), @("StoreLogo.png",50))) {
+ $img = [System.Drawing.Image]::FromFile("$PWD\assets\icon-1024.png")
+ $bmp = New-Object System.Drawing.Bitmap $img, $pair[1], $pair[1]
+ $bmp.Save("$layout\Assets\$($pair[0])", [System.Drawing.Imaging.ImageFormat]::Png)
+ $bmp.Dispose(); $img.Dispose()
+ }
+ $manifest = @"
+ 
+ 
+ 
+ 
+ PassportSnap Photo Studio 
+ Mwafak 
+ Assets\StoreLogo.png 
+ Passport, visa and ID photos at official size, offline. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ "@
+ Set-Content -Path "$layout\AppxManifest.xml" -Value $manifest -Encoding UTF8
+ $makeappx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter makeappx.exe |
+ Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+ & $makeappx.FullName pack /d $layout /p PassportSnap.msix /o
+ Get-Item PassportSnap.msix | Select-Object Name, Length | Format-List
 
-      - name: Commit the screenshot and log into the repo
-        shell: pwsh
-        run: |
-          git config user.name "build bot"
-          git config user.email "actions@users.noreply.github.com"
-          git add -f screenshot.png launch-log.txt PassportSnap.msix
-          git add -f selfcapture
-          if (git diff --cached --quiet) { Write-Host "nothing new" } else { git commit -m "Add screenshot and launch log from the runner" ; git push }
+ - name: Commit the screenshot and log into the repo
+ shell: pwsh
+ run: |
+ git config user.name "build bot"
+ git config user.email "actions@users.noreply.github.com"
+ git add -f screenshot.png launch-log.txt
+ git add -f selfcapture
+ if (git diff --cached --quiet) { Write-Host "nothing new" } else { git commit -m "Add screenshot and launch log from the runner" ; git push }
 
-      - name: Upload screenshots and log
-        uses: actions/upload-artifact@v4
-        with:
-          name: passportsnap-windows-screenshots
-          path: |
-            screenshot.png
-            launch-log.txt
-            selfcapture/**
-            PassportSnap.msix
+ - name: Upload screenshots and log
+ uses: actions/upload-artifact@v4
+ with:
+ name: passportsnap-windows-screenshots
+ path: |
+ screenshot.png
+ launch-log.txt
+ selfcapture/**
+ PassportSnap.msix
 
-      - name: Upload the exe
-        uses: actions/upload-artifact@v4
-        with:
-          name: PassportSnap-exe
-          path: out/PassportSnap.exe
+ - name: Upload the exe
+ uses: actions/upload-artifact@v4
+ with:
+ name: PassportSnap-exe
+ path: out/PassportSnap.exe
