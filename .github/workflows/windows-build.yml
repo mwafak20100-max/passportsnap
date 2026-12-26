@@ -28,6 +28,9 @@ on:
       - 'PassportSnap.Desktop/**'
       - '.github/workflows/windows-build.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
