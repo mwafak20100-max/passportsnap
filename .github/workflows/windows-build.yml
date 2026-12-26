@@ -125,6 +125,10 @@ jobs:
  $bmp.Save("$layout\Assets\$($pair[0])", [System.Drawing.Imaging.ImageFormat]::Png)
  $bmp.Dispose(); $img.Dispose()
  }
+ $pkgName = "${{ inputs.package_name }}"; if (-not $pkgName) { $pkgName = "Mwafak.PassportSnapPhotoStudio" }
+ $pkgPub  = "${{ inputs.publisher }}"; if (-not $pkgPub) { $pkgPub = "CN=11022334-E351-4164-8468-02BD71440DB2" }
+ $pkgVer  = "${{ inputs.version }}"; if (-not $pkgVer) { $pkgVer = "1.0.0.0" }
+ $pkgDisp = "${{ inputs.publisher_display_name }}"; if (-not $pkgDisp) { $pkgDisp = "Mwafak" }
  $manifest = @"
  
  
