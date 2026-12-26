@@ -134,7 +134,7 @@ jobs:
             <Identity Name="${{ inputs.package_name }}" Publisher="${{ inputs.publisher }}" Version="${{ inputs.version }}" ProcessorArchitecture="x64" />
             <Properties>
               <DisplayName>PassportSnap Photo Studio</DisplayName>
-              <PublisherDisplayName>${{ inputs.publisher_display_name }}</PublisherDisplayName>
+              <PublisherDisplayName>Mwafak</PublisherDisplayName>
               <Logo>Assets\StoreLogo.png</Logo>
               <Description>Passport, visa and ID photos at official size, offline.</Description>
             </Properties>
