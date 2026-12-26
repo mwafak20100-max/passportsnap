@@ -1,7 +1,7 @@
-Starting PassportSnap.exe at 2026-12-26T14:30:33.9611461+00:00
-ProcessId: 8432
+Starting PassportSnap.exe at 2026-12-26T15:03:50.4652290+00:00
+ProcessId: 9504
 HasExited: False
-MainWindowHandle: 262500
+MainWindowHandle: 262672
 MainWindowTitle: PassportSnap
-Window rect: 78,78 1196x788
+Window rect: 104,104 1196x788
 self-capture files: 6
