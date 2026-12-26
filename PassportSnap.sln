@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PassportSnap.Core", "PassportSnap.Core\PassportSnap.Core.csproj", "{848A78AB-69E6-4BA4-AD95-AD2A02E2D9C2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PassportSnap.Desktop", "PassportSnap.Desktop\PassportSnap.Desktop.csproj", "{F9B71E0D-4260-4D83-ACED-BA70DEC04673}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PassportSnap.Tests", "PassportSnap.Tests\PassportSnap.Tests.csproj", "{4842EA0A-D089-45CC-B6DA-3C1945FAEE71}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{848A78AB-69E6-4BA4-AD95-AD2A02E2D9C2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{848A78AB-69E6-4BA4-AD95-AD2A02E2D9C2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{848A78AB-69E6-4BA4-AD95-AD2A02E2D9C2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{848A78AB-69E6-4BA4-AD95-AD2A02E2D9C2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F9B71E0D-4260-4D83-ACED-BA70DEC04673}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F9B71E0D-4260-4D83-ACED-BA70DEC04673}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F9B71E0D-4260-4D83-ACED-BA70DEC04673}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F9B71E0D-4260-4D83-ACED-BA70DEC04673}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4842EA0A-D089-45CC-B6DA-3C1945FAEE71}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4842EA0A-D089-45CC-B6DA-3C1945FAEE71}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4842EA0A-D089-45CC-B6DA-3C1945FAEE71}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4842EA0A-D089-45CC-B6DA-3C1945FAEE71}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
