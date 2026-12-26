@@ -1,0 +1,123 @@
+name: Windows build, launch and screenshot
+
+# Runs on a real Windows machine (GitHub's windows-latest runner).
+# It builds the app, launches it, waits for its window, and captures a screenshot
+# so a human (or an agent) can see that the interface actually renders.
+#
+# MSIX step needs the identity values from Partner Center (already known for this app):
+#   Package/Identity/Name      Mwafak.PassportSnapPhotoStudio
+#   Package/Identity/Publisher CN=11022334-E351-4164-8468-02BD71440DB2
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_name:
+        description: 'Partner Center Package/Identity/Name (leave empty to skip MSIX)'
+        required: false
+        default: ''
+      publisher:
+        description: 'Partner Center Package/Identity/Publisher (CN=...)'
+        required: false
+        default: ''
+      version:
+        description: 'Package version'
+        required: false
+        default: '1.0.0.0'
+  push:
+    paths:
+      - 'PassportSnap.Desktop/**'
+      - '.github/workflows/windows-build.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Test the engine
+        run: dotnet test PassportSnap.Tests/PassportSnap.Tests.csproj --nologo
+
+      - name: Publish the Windows app
+        run: >
+          dotnet publish PassportSnap.Desktop/PassportSnap.Desktop.csproj -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -o out
+
+      - name: Launch and screenshot the app
+        shell: pwsh
+        run: |
+          $log = "launch-log.txt"
+          "Starting PassportSnap.exe at $(Get-Date -Format o)" | Out-File $log
+          $p = Start-Process -FilePath .\out\PassportSnap.exe -PassThru
+          $deadline = (Get-Date).AddSeconds(60)
+          while (-not $p.HasExited -and $p.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+            $p.Refresh()
+          }
+          "ProcessId: $($p.Id)" | Out-File $log -Append
+          "HasExited: $($p.HasExited)" | Out-File $log -Append
+          if ($p.HasExited) {
+            "EXIT CODE: $($p.ExitCode)" | Out-File $log -Append
+            Get-Content $log
+            throw "PassportSnap.exe exited before showing a window (code $($p.ExitCode))."
+          }
+          Start-Sleep -Seconds 4
+          $p.Refresh()
+          "MainWindowHandle: $($p.MainWindowHandle)" | Out-File $log -Append
+          "MainWindowTitle: $($p.MainWindowTitle)" | Out-File $log -Append
+          if ($p.MainWindowHandle -eq 0) {
+            Get-Content $log
+            throw "No window appeared within 60 seconds."
+          }
+
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class Win {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+          }
+          "@
+          [Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
+          $r = New-Object Win+RECT
+          [Win]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+          $w = $r.Right - $r.Left
+          $h = $r.Bottom - $r.Top
+          "Window rect: $($r.Left),$($r.Top) ${w}x${h}" | Out-File $log -Append
+          $bmp = New-Object System.Drawing.Bitmap $w, $h
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+          $bmp.Save("$PWD\screenshot.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+
+          # Second signal: the app renders its own window to PNG in --capture mode.
+          $shots = Join-Path $PWD "selfcapture"
+          New-Item -ItemType Directory -Path $shots -Force | Out-Null
+          $c = Start-Process -FilePath .\out\PassportSnap.exe -ArgumentList "--capture", $shots -PassThru
+          if (-not $c.WaitForExit(90000)) { $c.Kill(); "self-capture timed out" | Out-File $log -Append }
+          "self-capture files: $((Get-ChildItem $shots -ErrorAction SilentlyContinue).Count)" | Out-File $log -Append
+
+          Get-Content $log
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+
+      - name: Upload screenshots and log
+        uses: actions/upload-artifact@v4
+        with:
+          name: passportsnap-windows-screenshots
+          path: |
+            screenshot.png
+            launch-log.txt
+            selfcapture/**
+
+      - name: Upload the exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: PassportSnap-exe
+          path: out/PassportSnap.exe
