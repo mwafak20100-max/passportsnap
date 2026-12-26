@@ -44,11 +44,11 @@ jobs:
       - name: Test the engine
         run: dotnet test PassportSnap.Tests/PassportSnap.Tests.csproj --nologo
 
-      - name: Publish the Windows app
+      - name: Publish (trimmed, folder output)
         run: >
           dotnet publish PassportSnap.Desktop/PassportSnap.Desktop.csproj -c Release -r win-x64
-          --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-          -o out
+          --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=true
+          -p:PublishReadyToRun=false -p:EnableWindowsTargeting=true -o out
 
       - name: Launch and screenshot the app
         shell: pwsh
@@ -110,6 +110,56 @@ jobs:
           Get-Content $log
           if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
 
+      - name: Build the MSIX with MakeAppx
+        shell: pwsh
+        run: |
+          $layout = "layout"
+          New-Item -ItemType Directory -Path $layout -Force | Out-Null
+          Copy-Item out/* $layout -Recurse
+          Remove-Item "$layout\*.pdb" -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path "$layout\Assets" -Force | Out-Null
+          Add-Type -AssemblyName System.Drawing
+          foreach ($pair in @(@("Square44x44Logo.png",44), @("Square150x150Logo.png",150), @("StoreLogo.png",50))) {
+            $img = [System.Drawing.Image]::FromFile("$PWD\assets\icon-1024.png")
+            $bmp = New-Object System.Drawing.Bitmap $img, $pair[1], $pair[1]
+            $bmp.Save("$layout\Assets\$($pair[0])", [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Dispose(); $img.Dispose()
+          }
+          $manifest = @"
+          <?xml version="1.0" encoding="utf-8"?>
+          <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+                   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+                   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+                   IgnorableNamespaces="uap rescap">
+            <Identity Name="${{ inputs.package_name }}" Publisher="${{ inputs.publisher }}" Version="${{ inputs.version }}" ProcessorArchitecture="x64" />
+            <Properties>
+              <DisplayName>PassportSnap Photo Studio</DisplayName>
+              <PublisherDisplayName>${{ inputs.publisher_display_name }}</PublisherDisplayName>
+              <Logo>Assets\StoreLogo.png</Logo>
+              <Description>Passport, visa and ID photos at official size, offline.</Description>
+            </Properties>
+            <Dependencies>
+              <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
+            </Dependencies>
+            <Resources><Resource Language="en-us" /></Resources>
+            <Applications>
+              <Application Id="PassportSnap" Executable="PassportSnap.exe" EntryPoint="Windows.FullTrustApplication">
+                <uap:VisualElements DisplayName="PassportSnap Photo Studio"
+                                    Description="Passport, visa and ID photos at official size, offline."
+                                    BackgroundColor="transparent"
+                                    Square150x150Logo="Assets\Square150x150Logo.png"
+                                    Square44x44Logo="Assets\Square44x44Logo.png" />
+              </Application>
+            </Applications>
+            <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
+          </Package>
+          "@
+          Set-Content -Path "$layout\AppxManifest.xml" -Value $manifest -Encoding UTF8
+          $makeappx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter makeappx.exe |
+                      Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+          & $makeappx.FullName pack /d $layout /p PassportSnap.msix /o
+          Get-Item PassportSnap.msix | Select-Object Name, Length | Format-List
+
       - name: Commit the screenshot and log into the repo
         shell: pwsh
         run: |
@@ -127,6 +177,7 @@ jobs:
             screenshot.png
             launch-log.txt
             selfcapture/**
+            PassportSnap.msix
 
       - name: Upload the exe
         uses: actions/upload-artifact@v4
