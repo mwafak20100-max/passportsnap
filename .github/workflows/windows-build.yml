@@ -154,6 +154,7 @@ jobs:
             <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
           </Package>
           "@
+          $manifest = ($manifest -split "`n" | ForEach-Object { $_.TrimStart() }) -join "`n"
           Set-Content -Path "$layout\AppxManifest.xml" -Value $manifest -Encoding UTF8
           $makeappx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter makeappx.exe |
                       Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
@@ -165,7 +166,7 @@ jobs:
         run: |
           git config user.name "build bot"
           git config user.email "actions@users.noreply.github.com"
-          git add -f screenshot.png launch-log.txt
+          git add -f screenshot.png launch-log.txt PassportSnap.msix
           git add -f selfcapture
           if (git diff --cached --quiet) { Write-Host "nothing new" } else { git commit -m "Add screenshot and launch log from the runner" ; git push }
 
