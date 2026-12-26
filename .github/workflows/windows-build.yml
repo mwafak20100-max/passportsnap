@@ -125,10 +125,6 @@ jobs:
  $bmp.Save("$layout\Assets\$($pair[0])", [System.Drawing.Imaging.ImageFormat]::Png)
  $bmp.Dispose(); $img.Dispose()
  }
- $pkgName = "${{ inputs.package_name }}"; if (-not $pkgName) { $pkgName = "Mwafak.PassportSnapPhotoStudio" }
- $pkgPub  = "${{ inputs.publisher }}"; if (-not $pkgPub) { $pkgPub = "CN=11022334-E351-4164-8468-02BD71440DB2" }
- $pkgVer  = "${{ inputs.version }}"; if (-not $pkgVer) { $pkgVer = "1.0.0.0" }
- $pkgDisp = "${{ inputs.publisher_display_name }}"; if (-not $pkgDisp) { $pkgDisp = "Mwafak" }
  $manifest = @"
  
  
@@ -162,7 +158,7 @@ jobs:
  run: |
  git config user.name "build bot"
  git config user.email "actions@users.noreply.github.com"
- git add -f screenshot.png launch-log.txt
+ git add -f screenshot.png launch-log.txt PassportSnap.msix
  git add -f selfcapture
  if (git diff --cached --quiet) { Write-Host "nothing new" } else { git commit -m "Add screenshot and launch log from the runner" ; git push }
 
