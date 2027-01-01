@@ -62,8 +62,6 @@ public static class Capture
             }),
         };
 
-        window.Width = ShotWidth;
-        window.Height = ShotHeight;
         window.LoadDemoPhoto();
 
         int index = -1;
@@ -89,16 +87,19 @@ public static class Capture
         timer.Start();
     }
 
-    // Store screenshots must be 16:9 and at least 1366x768. Capture the real
-    // rendered window (not an offscreen render, which loses glyphs) after
-    // sizing the window to 1920x1080.
+    // Store screenshots must be 16:9 and at least 1366x768. The runner's virtual
+    // screen is smaller than that, so render the window content offscreen at a
+    // fixed size instead of using whatever size the OS gave the window.
     const int ShotWidth = 1920;
     const int ShotHeight = 1080;
 
     static void Save(MainWindow window, string path)
     {
-        var frame = window.CaptureRenderedFrame();
-        if (frame is null) return;
-        frame.Save(path);
+        if (window.Content is not Control root) return;
+        root.Measure(new Size(ShotWidth, ShotHeight));
+        root.Arrange(new Rect(0, 0, ShotWidth, ShotHeight));
+        using var target = new RenderTargetBitmap(new PixelSize(ShotWidth, ShotHeight), new Vector(96, 96));
+        target.Render(root);
+        target.Save(path);
     }
 }
