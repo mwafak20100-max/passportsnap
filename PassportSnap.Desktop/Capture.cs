@@ -98,6 +98,13 @@ public static class Capture
         if (window.Content is not Control root) return;
         root.Measure(new Size(ShotWidth, ShotHeight));
         root.Arrange(new Rect(0, 0, ShotWidth, ShotHeight));
+        root.UpdateLayout();
+        // First pass warms the text layout and glyph caches; without it some
+        // captions render as empty boxes in the offscreen pass.
+        using (var warm = new RenderTargetBitmap(new PixelSize(ShotWidth, ShotHeight), new Vector(96, 96)))
+        {
+            warm.Render(root);
+        }
         using var target = new RenderTargetBitmap(new PixelSize(ShotWidth, ShotHeight), new Vector(96, 96));
         target.Render(root);
         target.Save(path);
