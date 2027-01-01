@@ -281,6 +281,7 @@ public sealed class MainWindow : Window
                 },
             },
         };
+        _resultCaption.FontFamily = new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter");
         _resultCaption.FontSize = 12.5;
         _resultCaption.Foreground = Palette.MutedBrush;
         _resultCaption.HorizontalAlignment = HorizontalAlignment.Center;
@@ -318,6 +319,7 @@ public sealed class MainWindow : Window
             BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(1),
             Padding = new Thickness(18), Margin = new Thickness(24), Child = _sheetImage,
         };
+        _sheetCaption.FontFamily = new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter");
         _sheetCaption.FontSize = 12.5;
         _sheetCaption.Foreground = Palette.MutedBrush;
         _sheetCaption.HorizontalAlignment = HorizontalAlignment.Center;
