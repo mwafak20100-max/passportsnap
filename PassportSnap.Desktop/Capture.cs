@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -86,13 +87,19 @@ public static class Capture
         timer.Start();
     }
 
+    // Store screenshots must be 16:9 and at least 1366x768. The runner's virtual
+    // screen is smaller than that, so render the window content offscreen at a
+    // fixed size instead of using whatever size the OS gave the window.
+    const int ShotWidth = 1920;
+    const int ShotHeight = 1080;
+
     static void Save(MainWindow window, string path)
     {
-        var width = (int)Math.Round(window.ClientSize.Width);
-        var height = (int)Math.Round(window.ClientSize.Height);
-        if (width < 10 || height < 10) return;
-        using var target = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
-        target.Render(window);
+        if (window.Content is not Control root) return;
+        root.Measure(new Size(ShotWidth, ShotHeight));
+        root.Arrange(new Rect(0, 0, ShotWidth, ShotHeight));
+        using var target = new RenderTargetBitmap(new PixelSize(ShotWidth, ShotHeight), new Vector(96, 96));
+        target.Render(root);
         target.Save(path);
     }
 }
